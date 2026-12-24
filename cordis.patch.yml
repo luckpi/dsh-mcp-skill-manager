@@ -1,0 +1,5 @@
+# Adds one Host + Client row. The Host half owns the API route and the two
+# model-facing tools; the Client half contributes the "MCP & skills" tab.
+- insert:
+    - id: mcp-skill-manager
+      name: '@local/dsh-mcp-skill-manager'

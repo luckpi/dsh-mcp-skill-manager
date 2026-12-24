@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP 与技能管理器",
+    "description": "在主页侧边栏新增「MCP 与技能」入口，打开的主页面集中管理当前配置档案的 MCP 服务器和本机技能。MCP：查看实时连接状态与工具数，添加、编辑、启用/停用、删除、重启或测试（probe）stdio 与 streamable-http 服务器；可为 streamable-http 服务器启用 OAuth，发起/取消浏览器授权并打开授权页面。修改通过配置编辑器持久化并立即生效。技能：按用户/共享或工作区范围列出并搜索技能，查看 Markdown 正文，新建、编辑或删除位于 ~/.dsh/skills、~/.agents/skills 或工作区 .dsh/skills 的可写技能；内置、插件提供及链接到其他位置的技能保持只读。同时向模型提供 mcp_manage 与 skill_manage 工具。限制：服务器设置需要内置 mcp-manager 配置条目和 config editor；技能视图使用活动智能体或默认预设的作用域，需要文件系统技能注册表，不编辑自定义技能目录以及高级 YAML frontmatter 元数据。"
+  }
+}

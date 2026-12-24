@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="180 180 920 920" width="48" height="48" role="img" aria-label="Wrench">
+  <defs>
+    <linearGradient id="wrench-gradient" gradientUnits="userSpaceOnUse" x1="430" y1="310" x2="850" y2="820">
+      <stop offset="0" stop-color="#65D2F5"/>
+      <stop offset=".45" stop-color="#329DEB"/>
+      <stop offset="1" stop-color="#2059D8"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#wrench-gradient)" d="M 585,566
+    C 564,470 606,389 677,345
+    C 722,316 780,309 832,322
+    C 852,327 860,342 846,356
+    L 744,459
+    C 728,475 729,494 746,514
+    L 768,538
+    C 784,555 805,555 822,539
+    L 929,442
+    C 944,426 961,433 964,452
+    C 985,532 948,618 876,663
+    C 827,693 771,700 720,684
+    C 707,679 695,681 684,691
+    L 414,960
+    C 385,988 340,988 310,958
+    C 281,929 281,884 311,854
+    L 577,592
+    C 586,583 589,575 585,566 Z"/>
+</svg>

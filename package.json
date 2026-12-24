@@ -1,0 +1,57 @@
+{
+  "name": "@local/dsh-mcp-skill-manager",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP & skills manager: a sidebar page and agent tools to manage MCP servers (with OAuth sign-in) and local skills.",
+  "license": "MIT",
+  "author": "luckpi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luckpi/dsh-mcp-skill-manager.git"
+  },
+  "homepage": "https://github.com/luckpi/dsh-mcp-skill-manager#readme",
+  "bugs": {
+    "url": "https://github.com/luckpi/dsh-mcp-skill-manager/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "mcp",
+    "skills",
+    "plugin"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "core.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  }
+}
