@@ -602,6 +602,7 @@ window.__ModuleLoader__.load({
       const [confirm, setConfirm] = useState(null)
       const skillRequest = useRef(0)
       const mounted = useRef(true)
+      const scrollRef = useRef(null)
 
       useEffect(() => {
         mounted.current = true
@@ -635,6 +636,13 @@ window.__ModuleLoader__.load({
         run()
         return () => { cancelled = true; if (timer !== null) clearTimeout(timer) }
       }, [cwd, refreshKey])
+
+      // The heading and tab bar live outside the scroll region (see the root
+      // markup below), so switching tabs never hides them. Start each tab at
+      // the top of its own content instead of inheriting the previous scroll.
+      useEffect(() => {
+        if (scrollRef.current !== null) scrollRef.current.scrollTop = 0
+      }, [tab, cwd])
 
       // Escape closes the inline confirmation.
       useEffect(() => {
@@ -1145,17 +1153,20 @@ window.__ModuleLoader__.load({
       }
 
       // -- Root -------------------------------------------------------------
-      const rootChildren = []
-      rootChildren.push(h('header', { key: 'header', className: 'dsh-msm-pageHeader' },
+      // The header and tab bar stay outside the scrollable content region:
+      // scrolling a long server or skill list can never hide the tab switcher.
+      const topChildren = []
+      topChildren.push(h('header', { key: 'header', className: 'dsh-msm-pageHeader' },
         h('h1', { className: 'dsh-msm-pageTitle' }, t('title')),
         h('p', { className: 'dsh-msm-lead' }, t('lead'))))
+      const scrollChildren = []
       if (snapshot === null && loadError !== null) {
-        rootChildren.push(h('div', { key: 'loadErr', className: 'dsh-msm-alert dsh-msm-alertError', role: 'alert' }, t('common.loadFailed', { message: loadError })))
-        rootChildren.push(h('div', { key: 'loadErrAction' }, h(Btn, { onClick: refresh }, t('common.retry'))))
+        scrollChildren.push(h('div', { key: 'loadErr', className: 'dsh-msm-alert dsh-msm-alertError', role: 'alert' }, t('common.loadFailed', { message: loadError })))
+        scrollChildren.push(h('div', { key: 'loadErrAction' }, h(Btn, { onClick: refresh }, t('common.retry'))))
       } else if (snapshot === null) {
-        rootChildren.push(h('div', { key: 'loading', className: 'dsh-msm-empty', role: 'status' }, t('common.loading')))
+        scrollChildren.push(h('div', { key: 'loading', className: 'dsh-msm-empty', role: 'status' }, t('common.loading')))
       } else {
-        rootChildren.push(h('div', { key: 'tabs', className: 'dsh-msm-tabs', role: 'tablist' },
+        topChildren.push(h('div', { key: 'tabs', className: 'dsh-msm-tabs', role: 'tablist' },
           [
             { id: 'mcp', label: t('tabs.mcp') },
             { id: 'skills', label: t('tabs.skills') },
@@ -1165,14 +1176,16 @@ window.__ModuleLoader__.load({
             onClick: () => { setTab(item.id); clearNotice(); setConfirm(null) },
           }, item.label)),
         ))
-        if (loadError !== null) rootChildren.push(h('div', { key: 'pollErr', className: 'dsh-msm-alert dsh-msm-alertWarn', role: 'status' }, t('common.loadFailed', { message: loadError })))
-        rootChildren.push(h('div', { key: 'notice' }, renderNotice()))
-        rootChildren.push(h('div', { key: 'confirm' }, renderConfirm()))
-        rootChildren.push(h('div', { key: 'body', role: 'tabpanel' }, tab === 'mcp' ? renderMcp() : renderSkills()))
+        if (loadError !== null) scrollChildren.push(h('div', { key: 'pollErr', className: 'dsh-msm-alert dsh-msm-alertWarn', role: 'status' }, t('common.loadFailed', { message: loadError })))
+        scrollChildren.push(h('div', { key: 'notice' }, renderNotice()))
+        scrollChildren.push(h('div', { key: 'confirm' }, renderConfirm()))
+        scrollChildren.push(h('div', { key: 'body', role: 'tabpanel' }, tab === 'mcp' ? renderMcp() : renderSkills()))
       }
       return h('div', { className: 'dsh-msm-page', 'data-mcp-skill-manager': '' },
         h('style', { key: 'style' }, CSS),
-        h('div', { className: 'dsh-msm-pageInner dsh-msm-root' }, rootChildren))
+        h('div', { className: 'dsh-msm-pageInner dsh-msm-root' },
+          topChildren,
+          h('div', { key: 'scroll', className: 'dsh-msm-scroll', ref: scrollRef }, scrollChildren)))
     }
 
     // -----------------------------------------------------------------------
@@ -1180,8 +1193,10 @@ window.__ModuleLoader__.load({
     // -----------------------------------------------------------------------
     const CSS = [
       '.dsh-msm-root{display:flex;flex-direction:column;gap:14px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:20px;min-width:0}',
-      '.dsh-msm-page{box-sizing:border-box;height:100%;overflow-y:auto;padding:0 clamp(24px,4vw,48px) 48px;display:flex;justify-content:center;color:var(--dsw-alias-label-primary)}',
-      '.dsh-msm-pageInner{width:100%;max-width:960px;padding-top:28px}',
+      '.dsh-msm-page{box-sizing:border-box;height:100%;min-height:0;overflow:hidden;padding:0 clamp(24px,4vw,48px);display:flex;justify-content:center;color:var(--dsw-alias-label-primary)}',
+      '.dsh-msm-pageInner{width:100%;max-width:960px;padding-top:28px;flex:1 1 auto;min-height:0;box-sizing:border-box}',
+      '.dsh-msm-pageInner > .dsh-msm-pageHeader, .dsh-msm-pageInner > .dsh-msm-tabs{flex:none}',
+      '.dsh-msm-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:2px 4px 48px 0;box-sizing:border-box;overscroll-behavior:contain;scrollbar-gutter:stable}',
       '.dsh-msm-pageHeader{display:flex;flex-direction:column;gap:6px}',
       '.dsh-msm-pageTitle{margin:0;font-size:20px;font-weight:500;line-height:28px}',
       '.dsh-msm-lead{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}',
