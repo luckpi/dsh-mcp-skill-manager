@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-mcp-skill-manager",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "MCP & skills manager: a sidebar page and agent tools to manage MCP servers (with OAuth sign-in) and local skills.",

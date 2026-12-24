@@ -108,8 +108,9 @@ function registerHttp(ctx, manager) {
         case '/mcp/authorize/cancel': value = await manager.cancelAuthorization(body.name, body.attemptId); break
         case '/mcp/signout': value = await manager.signOutServer(body.name); break
         case '/skill/get': value = await manager.getSkill(body.name, normalizeCwdInput(body.cwd)); break
-        case '/skill/save': value = await manager.saveSkill(body); break
-        case '/skill/delete': value = await manager.deleteSkill(body); break
+        case '/skill/save': value = await manager.saveSkill(body); notifySkillCatalogChanged(ctx); break
+        case '/skill/delete': value = await manager.deleteSkill(body); notifySkillCatalogChanged(ctx); break
+        case '/skill/slash': value = await manager.setSkillSlashVisibility(body); notifySkillCatalogChanged(ctx); break
         default:
           sendJson(res, 404, { ok: false, error: { message: 'Unknown endpoint.' } })
           return
@@ -126,6 +127,49 @@ function registerHttp(ctx, manager) {
 /** Pass an optional cwd through without turning a blank value into the process cwd. */
 function normalizeCwdInput(value) {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined
+}
+
+/**
+ * The Web / skill source keeps a per-session skill list cached until a
+ * forwarded host event clears it. Announce our catalog/visibility change with
+ * the same event a plugin-manager operation uses so the next `/` opens fresh.
+ */
+function notifySkillCatalogChanged(ctx) {
+  try {
+    ctx.emit('plugin-manager/changed', { reason: 'plugin' })
+  } catch {
+    // Notification is a convenience; the persisted change is already saved.
+  }
+}
+
+/**
+ * Filter the session-addressed skill listing that feeds the composer's `/`
+ * menu. This is the narrowest seam for the manager's per-profile hide list:
+ * the model catalog, the `skill` tool and skill bodies stay untouched.
+ *
+ * The SRC gateway resolves a Remote method from the service object's
+ * prototype at call time, so replacing the prototype method works for the
+ * gateway's per-call service view too. The returned disposer restores it.
+ */
+function installSlashVisibilityFilter(ctx, manager) {
+  const service = ctx.get('sessionSkillCatalog')
+  if (service === undefined) return () => {}
+  const prototype = Object.getPrototypeOf(service)
+  if (prototype === null || typeof prototype.list !== 'function') return () => {}
+  const original = prototype.list
+  if (original.__mcpSkillManagerFiltered === true) return () => {}
+  const filtered = async function (request, signal) {
+    const value = await original.call(this, request, signal)
+    const hidden = new Set(manager.getHiddenSlashSkills())
+    if (hidden.size === 0 || value === null || typeof value !== 'object' || !Array.isArray(value.skills)) return value
+    const skills = value.skills.filter(skill => !hidden.has(skill.name))
+    return skills.length === value.skills.length ? value : { ...value, skills }
+  }
+  Object.defineProperty(filtered, '__mcpSkillManagerFiltered', { value: true })
+  prototype.list = filtered
+  return () => {
+    if (prototype.list === filtered) prototype.list = original
+  }
 }
 
 /** Compact, secret-free text for one MCP server status. */
@@ -285,6 +329,8 @@ const SKILL_TOOL = {
     + 'save creates a new skills/<name>/SKILL.md (scope user => ~/.dsh/skills, or scope project => <cwd>/.dsh/skills), '
     + 'or updates an existing writable skill when originalName is set (name must stay the same); '
     + 'delete removes a writable skill file or its whole directory bundle. '
+    + 'slash takes name + visible (true/false) and controls whether the skill is offered by the chat composer\'s / suggestions; editable skills persist it as user-invocable in SKILL.md, read-only skills in a per-profile hide list, and neither changes the model catalog or the skill body. '
+    + 'slash_list lists the skill names the chat / menu currently offers for your session. '
     + 'cwd selects the workspace whose project roots are included. Bundled, plugin-provided and symlinked-out skills are read-only. '
     + 'Writes are visible to later skill catalog reads after the provider refresh (usually well under a second).',
   parameters: {
@@ -292,7 +338,7 @@ const SKILL_TOOL = {
     properties: {
       action: {
         type: 'string',
-        enum: ['list', 'get', 'save', 'delete'],
+        enum: ['list', 'get', 'save', 'delete', 'slash', 'slash_list'],
         description: 'Operation to perform.',
       },
       name: {
@@ -321,7 +367,11 @@ const SKILL_TOOL = {
       },
       userInvocable: {
         type: 'boolean',
-        description: 'save: whether a person may invoke the skill directly (default true).',
+        description: 'save: the skill\'s own user-invocable flag (default true). For the quick chat / menu switch use the slash action instead.',
+      },
+      visible: {
+        type: 'boolean',
+        description: 'slash: true shows the skill in the chat composer\'s / suggestions; false hides it there. Does not affect model loading.',
       },
       cwd: {
         type: 'string',
@@ -347,7 +397,7 @@ function outputFor() {
 }
 
 /** Make the two tool definitions bound to the live manager. */
-function makeTools(manager) {
+function makeTools(manager, ctx) {
   const mcpTool = {
     ...MCP_TOOL,
     output: outputFor(),
@@ -402,15 +452,16 @@ function makeTools(manager) {
   const skillTool = {
     ...SKILL_TOOL,
     output: outputFor(),
-    async execute(args) {
+    async execute(args, exec) {
       switch (args.action) {
         case 'list': {
           const skills = await manager.listSkills(normalizeCwdInput(args.cwd))
           const lines = ['Skills (' + skills.length + '):']
           for (const skill of skills) {
             const flags = (skill.modelInvocable ? 'model' : 'no-model') + '/' + (skill.userInvocable ? 'user' : 'no-user')
+            const slash = skill.slashVisible ? 'chat / shown' : 'chat / hidden'
             const edit = skill.editable ? 'editable' : 'read-only'
-            lines.push('- ' + skill.name + ' [' + skill.source + ', ' + flags + ', ' + edit + ']: ' + skill.description + (skill.path ? ' — ' + skill.path : ''))
+            lines.push('- ' + skill.name + ' [' + skill.source + ', ' + flags + ', ' + slash + ', ' + edit + ']: ' + skill.description + (skill.path ? ' — ' + skill.path : ''))
           }
           if (skills.length === 0) lines.push('(none)')
           return { text: lines.join('\n') }
@@ -423,6 +474,7 @@ function makeTools(manager) {
             ...(skill.whenToUse ? ['When to use: ' + skill.whenToUse] : []),
             'Source: ' + skill.source + ' | Provider: ' + skill.provider + ' | ' + (skill.editable ? 'editable' : 'read-only'),
             'Model invocable: ' + skill.modelInvocable + ' | User invocable: ' + skill.userInvocable,
+            'Shown in chat / suggestions: ' + (skill.slashVisible ? 'yes' : 'no'),
             ...(skill.path ? ['Path: ' + skill.path] : []),
             ...(skill.readError ? ['Read warning: ' + skill.readError] : []),
             '',
@@ -432,14 +484,31 @@ function makeTools(manager) {
         }
         case 'save': {
           const result = await manager.saveSkill(args)
+          notifySkillCatalogChanged(ctx)
           return { text: result.message + ' Path: ' + result.path + (result.refreshed ? '' : ' (The catalog refresh is still pending; it will update when the provider notices the file.)') }
         }
         case 'delete': {
           const result = await manager.deleteSkill({ name: args.name, cwd: args.cwd })
+          notifySkillCatalogChanged(ctx)
           return { text: result.message + ' Removed: ' + result.path }
         }
+        case 'slash': {
+          if (typeof args.visible !== 'boolean') throw new ManagerError('Action slash requires visible=true or false.')
+          const result = await manager.setSkillSlashVisibility({ name: args.name, visible: args.visible, cwd: args.cwd })
+          notifySkillCatalogChanged(ctx)
+          return { text: result.message + (result.editable ? ' (saved as user-invocable in SKILL.md)' : ' (saved in the manager hide list)') }
+        }
+        case 'slash_list': {
+          const catalog = ctx.get('sessionSkillCatalog')
+          if (catalog === undefined) throw new ManagerError('The session skill catalog service (sessionSkillCatalog) is not active in this profile.')
+          const sessionId = exec?.agent?.id
+          if (sessionId === undefined) throw new ManagerError('slash_list requires an Agent session context.')
+          const value = await catalog.list({ sessionId }, exec.signal)
+          const names = (value?.skills ?? []).map(skill => skill.name)
+          return { text: 'Chat / skill suggestions (' + names.length + '): ' + (names.length === 0 ? '(none)' : names.join(', ')) }
+        }
         default:
-          throw new ManagerError('Unknown action "' + String(args.action) + '". Use list, get, save or delete.')
+          throw new ManagerError('Unknown action "' + String(args.action) + '". Use list, get, save, delete, slash or slash_list.')
       }
     },
   }
@@ -454,10 +523,11 @@ function makeTools(manager) {
 export function apply(ctx) {
   const manager = createManager(ctx)
 
+  ctx.effect(() => installSlashVisibilityFilter(ctx, manager), 'mcp-skill-manager: chat / skill visibility filter')
   ctx.effect(() => registerHttp(ctx, manager), 'mcp-skill-manager: owner API route')
 
   ctx.effect(() => {
-    const disposers = makeTools(manager).map(tool => ctx.tools.register(tool))
+    const disposers = makeTools(manager, ctx).map(tool => ctx.tools.register(tool))
     return () => {
       for (const dispose of disposers) {
         if (typeof dispose === 'function') dispose()

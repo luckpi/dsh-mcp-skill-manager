@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Add a per-skill "Chat /" switch controlling whether the skill appears in the chat composer's `/` candidate list. Editable skills save `user-invocable` to SKILL.md; read-only/runtime skills use a per-profile hide list (`<DSH_HOME>/mcp-skill-manager.json`), which only filters the `/` suggestions and does not change model loading or skill content.
+- `skill_manage` gains `slash` (set visibility with `visible`) and `slash_list` (inspect the current chat `/` menu names).
+- Skill saves, deletes and visibility changes now invalidate the client `/` skill catalog cache immediately.
+
 ## 1.0.1
 
 - Fix the MCP / skills tab bar disappearing after scrolling a long list. The page heading and tab bar now stay fixed; only the content area scrolls, and switching tabs resets the content scroll position to the top.

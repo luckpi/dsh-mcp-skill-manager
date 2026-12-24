@@ -432,9 +432,57 @@ export function createManager(ctx) {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Chat "/" visibility overrides
+  // -------------------------------------------------------------------------
+  // Editable skills express user invocation in their own frontmatter. Skills
+  // whose provider owns their definition (bundled / runtime / read-only linked)
+  // cannot be edited, so the manager keeps a small per-profile hide list here.
+  // It filters only the composer's `skills/list` menu; the model catalog and
+  // the skill content are untouched.
+  function hiddenSlashStatePath() {
+    return path.join(dshHome(), 'mcp-skill-manager.json')
+  }
+
+  function readHiddenSlashSkills() {
+    try {
+      const data = JSON.parse(fs.readFileSync(hiddenSlashStatePath(), 'utf8'))
+      if (!isPlainObject(data) || !Array.isArray(data.hiddenSlashSkills)) return []
+      return [...new Set(data.hiddenSlashSkills.filter(name => typeof name === 'string' && SKILL_NAME.test(name)))]
+    } catch {
+      return []
+    }
+  }
+
+  /** @returns {string[]} sorted hidden skill names */
+  function getHiddenSlashSkills() {
+    return [...readHiddenSlashSkills()].sort()
+  }
+
+  function hiddenSlashSkillSet() {
+    return new Set(readHiddenSlashSkills())
+  }
+
+  function writeHiddenSlashSkills(names) {
+    const target = hiddenSlashStatePath()
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    const clean = [...new Set(names)].filter(name => typeof name === 'string' && SKILL_NAME.test(name)).sort()
+    const text = JSON.stringify({ hiddenSlashSkills: clean }, null, 2) + '\n'
+    const temp = target + '.tmp-' + process.pid
+    fs.writeFileSync(temp, text, 'utf8')
+    try {
+      fs.renameSync(temp, target)
+    } catch (error) {
+      try { fs.rmSync(temp, { force: true }) } catch { /* ignore cleanup failure */ }
+      throw error
+    }
+    return clean
+  }
+
   /** Compact form of a SkillSummary plus whether this manager can edit it. */
-  function summarizeSkill(summary, cwd) {
+  function summarizeSkill(summary, cwd, hiddenSlashSkills) {
     const invocation = isPlainObject(summary.invocation) ? summary.invocation : {}
+    const hiddenFromSlash = hiddenSlashSkills !== undefined && hiddenSlashSkills.has(summary.name)
     return {
       name: summary.name,
       description: summary.description,
@@ -444,6 +492,7 @@ export function createManager(ctx) {
       path: typeof summary.path === 'string' ? summary.path : null,
       modelInvocable: invocation.modelInvocable !== false,
       userInvocable: invocation.userInvocable !== false,
+      slashVisible: invocation.userInvocable !== false && !hiddenFromSlash,
       editable: isSkillWritable(summary, cwd),
     }
   }
@@ -604,7 +653,8 @@ export function createManager(ctx) {
     const skills = skillsOrThrow()
     return await withSkillScope(cwd, async (viewScope) => {
       const list = await skills.list(viewOptions(cwd, viewScope))
-      return list.map(summary => summarizeSkill(summary, cwd))
+      const hidden = hiddenSlashSkillSet()
+      return list.map(summary => summarizeSkill(summary, cwd, hidden))
     })
   }
 
@@ -629,7 +679,7 @@ export function createManager(ctx) {
         const definition = await skills.get(name, viewOptions(cwd, viewScope))
         body = definition?.content ?? ''
       }
-      return { ...summarizeSkill(summary, cwd), body, ...(readError === null ? {} : { readError }) }
+      return { ...summarizeSkill(summary, cwd, hiddenSlashSkillSet()), body, ...(readError === null ? {} : { readError }) }
     })
   }
 
@@ -679,7 +729,11 @@ export function createManager(ctx) {
       const refreshed = await waitFor(async () => {
         const next = await skills.list(viewOptions(cwd, viewScope))
         const current = next.find(candidate => candidate.name === originalName)
-        return current !== undefined && current.description === fields.description
+        return current !== undefined
+          && current.description === fields.description
+          && (current.whenToUse ?? '') === fields.whenToUse
+          && (current.invocation?.modelInvocable !== false) === fields.modelInvocable
+          && (current.invocation?.userInvocable !== false) === fields.userInvocable
       }, 2500)
       return { ok: true, name: originalName, path: summary.path, updated: true, refreshed, message: 'Saved skill "' + originalName + '".' }
     }
@@ -747,6 +801,55 @@ export function createManager(ctx) {
     })
   }
 
+  /**
+   * Control whether a skill is offered by the chat composer's `/` menu.
+   * Editable skills persist this as `user-invocable` in their SKILL.md (their
+   * own policy). Read-only skills use a small per-profile hide list because
+   * their provider owns the file or registration.
+   *
+   * @param {{name: string, visible: boolean, cwd?: string|undefined}} request
+   */
+  async function setSkillSlashVisibility(request) {
+    if (!isPlainObject(request)) throw new ManagerError('Expected { name, visible, cwd? }.')
+    const cwd = normalizeCwd(request.cwd)
+    const name = typeof request.name === 'string' ? request.name.trim() : ''
+    if (!SKILL_NAME.test(name)) throw new ManagerError('A valid skill name is required.')
+    if (typeof request.visible !== 'boolean') throw new ManagerError('visible must be true or false.')
+    const visible = request.visible
+    const skills = skillsOrThrow()
+    return await withSkillScope(cwd, async (viewScope) => {
+      const list = await skills.list(viewOptions(cwd, viewScope))
+      const summary = list.find(candidate => candidate.name === name)
+      if (summary === undefined) throw new ManagerError('Skill "' + name + '" was not found in this scope. It may have been moved or removed.')
+      const editable = isSkillWritable(summary, cwd)
+      const baseVisible = summary.invocation?.userInvocable !== false
+      const hidden = hiddenSlashSkillSet()
+      if (editable) {
+        hidden.delete(name)
+        if (baseVisible !== visible) {
+          await saveSkill({ name, originalName: name, userInvocable: visible, cwd })
+        }
+        const cleaned = writeHiddenSlashSkills(hidden)
+        return {
+          ok: true, name, visible, editable: true, changedFrontmatter: baseVisible !== visible,
+          hiddenSlashSkills: cleaned,
+          message: (visible ? 'Shown in chat / suggestions: "' : 'Hidden from chat / suggestions: "') + name + '".',
+        }
+      }
+      if (!baseVisible && visible) {
+        throw new ManagerError('Skill "' + name + '" is read-only and declares user-invocable: false, so it cannot be enabled here.')
+      }
+      if (visible) hidden.delete(name)
+      else hidden.add(name)
+      const cleaned = writeHiddenSlashSkills(hidden)
+      return {
+        ok: true, name, visible, editable: false, changedFrontmatter: false,
+        hiddenSlashSkills: cleaned,
+        message: (visible ? 'Shown in chat / suggestions: "' : 'Hidden from chat / suggestions: "') + name + '".',
+      }
+    })
+  }
+
   // -------------------------------------------------------------------------
   // Snapshot for the browser page
   // -------------------------------------------------------------------------
@@ -759,12 +862,13 @@ export function createManager(ctx) {
     const result = {
       generatedAt: Date.now(),
       mcp: { available: false, managerAvailable: false, configAvailable: false, error: null, servers: [] },
-      skills: { available: false, error: null, scope: cwd === null || cwd === undefined ? null : cwd, scopes: [], skills: [] },
+      skills: { available: false, error: null, scope: cwd === null || cwd === undefined ? null : cwd, scopes: [], hiddenSlashSkills: [], skills: [] },
     }
 
     // Workspace scopes are listed even if the skills registry is unavailable.
     try {
       result.skills.scopes = skillScopes()
+      result.skills.hiddenSlashSkills = getHiddenSlashSkills()
     } catch (error) {
       result.skills.error = errorMessage(error)
     }
@@ -836,7 +940,9 @@ export function createManager(ctx) {
       result.skills.available = true
       try {
         const list = await withSkillScope(cwd, viewScope => skills.list(viewOptions(cwd, viewScope)))
-        result.skills.skills = list.map(summary => summarizeSkill(summary, cwd))
+        const hidden = hiddenSlashSkillSet()
+        result.skills.hiddenSlashSkills = [...hidden].sort()
+        result.skills.skills = list.map(summary => summarizeSkill(summary, cwd, hidden))
       } catch (error) {
         result.skills.error = errorMessage(error)
       }
@@ -858,6 +964,8 @@ export function createManager(ctx) {
     getSkill,
     saveSkill,
     deleteSkill,
+    setSkillSlashVisibility,
+    getHiddenSlashSkills,
     // Exposed for unit tests and diagnostics.
     internals: { splitFrontmatter, composeSkillFile, normalizeSkillFields, buildServerEntry, coerceStringRecord, isInside },
   }

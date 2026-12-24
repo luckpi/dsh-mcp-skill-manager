@@ -115,6 +115,11 @@ window.__ModuleLoader__.load({
       'skills.modelOff': '不供模型自动调用',
       'skills.userOff': '不供用户调用',
       'skills.readOnlyTip': '内置包、插件提供或链接到其他位置的技能在这里只读。',
+      'skills.slashLabel': '聊天框 /',
+      'skills.slashHint': '「聊天框 /」开关控制输入 / 时这个技能是否出现在候选列表：关闭后不再列出，但技能和模型的自动加载不受影响。',
+      'skills.slashShown': '已在聊天框 / 候选中显示：{name}',
+      'skills.slashHidden': '已从聊天框 / 候选中隐藏：{name}',
+      'skills.slashDisabledTip': '该技能声明为不直接提供用户 / 调用（只读）。可在技能自己的 frontmatter 中用 user-invocable 开启。',
       'skills.loadDetailFailed': '无法读取技能：{message}',
       'skills.detailPath': '文件',
       'skills.detailSource': '来源',
@@ -258,6 +263,11 @@ window.__ModuleLoader__.load({
       'skills.modelOff': 'Not model-invocable',
       'skills.userOff': 'Not user-invocable',
       'skills.readOnlyTip': 'Bundled, plugin-provided and linked-out skills are read-only here.',
+      'skills.slashLabel': 'Chat /',
+      'skills.slashHint': 'The Chat / switch controls whether typing / offers this skill. Hiding it from that list does not change the skill or model loading.',
+      'skills.slashShown': 'Shown in chat / suggestions: {name}',
+      'skills.slashHidden': 'Hidden from chat / suggestions: {name}',
+      'skills.slashDisabledTip': 'This skill declares user-invocable: false and is read-only here. Set user-invocable in its own frontmatter to enable it.',
       'skills.loadDetailFailed': 'Could not read the skill: {message}',
       'skills.detailPath': 'File',
       'skills.detailSource': 'Source',
@@ -595,6 +605,7 @@ window.__ModuleLoader__.load({
       const [toggling, setToggling] = useState('')
       const [restarting, setRestarting] = useState('')
       const [authBusy, setAuthBusy] = useState('')
+      const [slashBusy, setSlashBusy] = useState('')
       const [probes, setProbes] = useState({})
       const [skillDetail, setSkillDetail] = useState(null)
       const [skillForm, setSkillForm] = useState(null)
@@ -947,6 +958,27 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const setSlashVisible = async (skill, visible) => {
+        if (slashBusy !== '') return
+        setSlashBusy(skill.name)
+        try {
+          const result = await apiRequest('/skill/slash', { name: skill.name, visible, cwd: cwd === '' ? undefined : cwd })
+          setSnapshot(prev => {
+            if (prev === null) return prev
+            const skills = prev.skills.skills.map(item => item.name === skill.name
+              ? { ...item, slashVisible: result.visible, ...(item.editable ? { userInvocable: result.visible } : {}) }
+              : item)
+            return { ...prev, skills: { ...prev.skills, skills } }
+          })
+          ok(t(result.visible ? 'skills.slashShown' : 'skills.slashHidden', { name: skill.name }))
+          refresh()
+        } catch (error) {
+          fail(error)
+        } finally {
+          setSlashBusy('')
+        }
+      }
+
       const askDeleteSkill = (skill) => {
         clearNotice()
         setConfirm({
@@ -1114,6 +1146,7 @@ window.__ModuleLoader__.load({
             ),
           ),
           h('div', { className: 'dsh-msm-hint' }, t('skills.readOnlyTip')),
+          h('div', { className: 'dsh-msm-hint' }, t('skills.slashHint')),
           skillForm && skillForm.mode === 'new'
             ? h(SkillForm, { t, form: skillForm, setForm: setSkillForm, saving: savingSkill, onSubmit: submitSkill, onCancel: () => setSkillForm(null), canProject: cwd !== '' })
             : null,
@@ -1125,6 +1158,8 @@ window.__ModuleLoader__.load({
                   filtered.map(skill => {
                     const opened = skillDetail !== null && skillDetail.name === skill.name
                     const isEditing = skillForm !== null && skillForm.mode === 'edit' && skillForm.originalName === skill.name
+                    const slashShown = skill.slashVisible !== false
+                    const slashDisabled = slashBusy !== '' || (skill.userInvocable === false && !skill.editable)
                     return h('li', { key: skill.name, className: 'dsh-msm-item' },
                       h('div', { className: 'dsh-msm-row' },
                         h('div', { className: 'dsh-msm-main' },
@@ -1139,6 +1174,16 @@ window.__ModuleLoader__.load({
                           h('div', { className: 'dsh-msm-desc' }, skill.description || t('common.noDescription')),
                         ),
                         h('div', { className: 'dsh-msm-rowActions' },
+                          h('span', {
+                            className: 'dsh-msm-slashToggle',
+                            title: slashDisabled ? t('skills.slashDisabledTip') : t('skills.slashHint'),
+                          },
+                          h(Switch, {
+                            checked: slashShown, disabled: slashDisabled,
+                            label: t('skills.slashLabel') + ' — ' + skill.name,
+                            onChange: (next) => { void setSlashVisible(skill, next) },
+                          }),
+                          h('span', { className: 'dsh-msm-slashLabel' }, t('skills.slashLabel'))),
                           h(Btn, { small: true, onClick: () => toggleSkillDetail(skill) }, opened ? t('common.close') : t('common.view')),
                           skill.editable ? h(Btn, { small: true, onClick: () => editSkill(skill), disabled: savingSkill }, t('common.edit')) : null,
                           skill.editable ? h(Btn, { small: true, tone: 'danger', disabled: savingSkill, onClick: () => askDeleteSkill(skill) }, t('common.delete')) : null,
@@ -1246,6 +1291,8 @@ window.__ModuleLoader__.load({
       '.dsh-msm-switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
       '.dsh-msm-switch:disabled{opacity:.55;cursor:default}',
       '.dsh-msm-switchKnob{display:block;width:14px;height:14px;border-radius:50%;background:var(--dsw-alias-bg-base)}',
+      '.dsh-msm-slashToggle{display:inline-flex;align-items:center;gap:6px;margin-inline-end:2px;color:var(--dsw-alias-label-secondary);white-space:nowrap}',
+      '.dsh-msm-slashLabel{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}',
       '.dsh-msm-probe{padding:0 0 10px 20px;font-size:12px;line-height:18px;overflow-wrap:anywhere}',
       '.dsh-msm-probeinfo{color:var(--dsw-alias-label-secondary)}',
       '.dsh-msm-auth{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px 20px;padding:8px 10px;border:0.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);font-size:12.5px;line-height:18px}',
