@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Remove the `mcp_manage` and `skill_manage` model-tool registrations from the Host plugin. This is now a UI-only manager: it adds no tool definitions to the model request and costs zero model-context tokens. All management operations stay available from the sidebar page.
+- The Host no longer injects `tools`; the unsupported tool schema/description code was removed.
+
 ## 1.2.0
 
 - Add a one-click master switch at the top of the skills page: "聊天框 / 技能候选总开关". Turning it off empties the chat composer's `/` skill suggestion list without changing any per-skill switch; turning it back on restores the previous per-skill selection. Model loading is unaffected.

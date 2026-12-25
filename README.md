@@ -1,6 +1,6 @@
 # MCP 与技能管理器
 
-给 DeepSeek Harness 的**主页侧边栏**增加一个 **「MCP 与技能」** 面板入口（和 Plugins、定时任务并列），打开独立主页面，把 MCP 服务器和本地技能的日常管理放在一起；同时给模型提供 `mcp_manage` 与 `skill_manage` 两个工具，和页面共用同一套 Host 操作。
+给 DeepSeek Harness 的**主页侧边栏**增加一个 **「MCP 与技能」** 面板入口（和 Plugins、定时任务并列），打开独立主页面，把 MCP 服务器和本地技能的日常管理放在一起。这是一个纯 UI 管理插件：**不注册模型工具，不向模型上下文添加任何工具 schema 或说明**。
 
 ## 界面截图
 
@@ -34,18 +34,7 @@
 - 技能目录按智能体作用域读取：有活动智能体时用它作为查看作用域，没有时临时租用默认预设的 standing scope，因此 `dsh-doc`、`mrs-*` 等由预设/文件系统提供者注册的技能也能列出和管理。
 - 写入后技能提供者会刷新目录；通常不重启即可看到（文件监听有极短延迟）。
 
-### 模型工具
-
-| 工具 | 动作 |
-| --- | --- |
-| `mcp_manage` | `list`、`save`、`remove`、`enable`、`disable`、`restart`、`probe`、`authorize`、`cancel_authorization`、`sign_out` |
-| `skill_manage` | `list`、`get`、`save`、`delete`、`slash`、`slash_menu`、`slash_list` |
-
-`skill_manage slash` 接受 `name` 和 `visible`（true/false），切换「聊天框 /」显示；`slash_menu` 接受 `enabled`（true/false）作为总开关；`slash_list` 返回当前会话的 `/` 菜单实际拿到的技能名，方便核对。
-
-`mcp_manage` 的 `save` 也接受 `oauth`、`oauthCredentialKey`、`oauthClientId`、`oauthScope`；`authorize` 返回需要在浏览器打开的 `authorizationUrl`。
-
-工具与页面调用同一套 `core.js` 操作和校验，返回简明的文本报告。
+> v1.3.0 起移除了先前版本注册的 `mcp_manage` / `skill_manage` 模型工具，避免每次模型请求携带约 6.4k 字符的 tool schema。所有管理操作仍可在侧边栏页面完成。
 
 ## 安装与打开
 
@@ -87,7 +76,7 @@ git clone https://github.com/luckpi/dsh-mcp-skill-manager.git
 ## 目录结构
 
 ```text
-index.js        Host 插件：owner API 路由 + 两个模型工具
+index.js        Host 插件：owner API 路由 + `/` 技能可见性过滤器
 core.js         共享操作与校验（MCP 配置读写、probe、技能文件 CRUD）
 client.js       侧边栏「MCP 与技能」主面板（React.createElement，无构建）
 cordis.patch.yml  Bundle 插入一行 Host + Client 插件

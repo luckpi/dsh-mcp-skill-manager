@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-mcp-skill-manager",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
-  "description": "MCP & skills manager: a sidebar page and agent tools to manage MCP servers (with OAuth sign-in) and local skills.",
+  "description": "MCP & skills manager: a UI-only sidebar page to manage MCP servers (with OAuth sign-in) and local skills, with no model-tool token overhead.",
   "license": "MIT",
   "author": "luckpi",
   "repository": {
