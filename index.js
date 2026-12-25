@@ -111,6 +111,7 @@ function registerHttp(ctx, manager) {
         case '/skill/save': value = await manager.saveSkill(body); notifySkillCatalogChanged(ctx); break
         case '/skill/delete': value = await manager.deleteSkill(body); notifySkillCatalogChanged(ctx); break
         case '/skill/slash': value = await manager.setSkillSlashVisibility(body); notifySkillCatalogChanged(ctx); break
+        case '/skill/slash-master': value = await manager.setSlashMenuEnabled(body.enabled); notifySkillCatalogChanged(ctx); break
         default:
           sendJson(res, 404, { ok: false, error: { message: 'Unknown endpoint.' } })
           return
@@ -160,8 +161,12 @@ function installSlashVisibilityFilter(ctx, manager) {
   if (original.__mcpSkillManagerFiltered === true) return () => {}
   const filtered = async function (request, signal) {
     const value = await original.call(this, request, signal)
+    if (value === null || typeof value !== 'object' || !Array.isArray(value.skills)) return value
+    if (manager.getSlashMenuEnabled() === false) {
+      return value.skills.length === 0 ? value : { ...value, skills: [] }
+    }
     const hidden = new Set(manager.getHiddenSlashSkills())
-    if (hidden.size === 0 || value === null || typeof value !== 'object' || !Array.isArray(value.skills)) return value
+    if (hidden.size === 0) return value
     const skills = value.skills.filter(skill => !hidden.has(skill.name))
     return skills.length === value.skills.length ? value : { ...value, skills }
   }
@@ -330,6 +335,7 @@ const SKILL_TOOL = {
     + 'or updates an existing writable skill when originalName is set (name must stay the same); '
     + 'delete removes a writable skill file or its whole directory bundle. '
     + 'slash takes name + visible (true/false) and controls whether the skill is offered by the chat composer\'s / suggestions; editable skills persist it as user-invocable in SKILL.md, read-only skills in a per-profile hide list, and neither changes the model catalog or the skill body. '
+    + 'slash_menu takes enabled (true/false) as a master switch for the whole chat / skill suggestion list, preserving the individual switches for later. '
     + 'slash_list lists the skill names the chat / menu currently offers for your session. '
     + 'cwd selects the workspace whose project roots are included. Bundled, plugin-provided and symlinked-out skills are read-only. '
     + 'Writes are visible to later skill catalog reads after the provider refresh (usually well under a second).',
@@ -338,7 +344,7 @@ const SKILL_TOOL = {
     properties: {
       action: {
         type: 'string',
-        enum: ['list', 'get', 'save', 'delete', 'slash', 'slash_list'],
+        enum: ['list', 'get', 'save', 'delete', 'slash', 'slash_menu', 'slash_list'],
         description: 'Operation to perform.',
       },
       name: {
@@ -372,6 +378,10 @@ const SKILL_TOOL = {
       visible: {
         type: 'boolean',
         description: 'slash: true shows the skill in the chat composer\'s / suggestions; false hides it there. Does not affect model loading.',
+      },
+      enabled: {
+        type: 'boolean',
+        description: 'slash_menu: true enables the chat / skill suggestion list for all skills; false turns every skill suggestion off while preserving per-skill switches.',
       },
       cwd: {
         type: 'string',
@@ -456,7 +466,8 @@ function makeTools(manager, ctx) {
       switch (args.action) {
         case 'list': {
           const skills = await manager.listSkills(normalizeCwdInput(args.cwd))
-          const lines = ['Skills (' + skills.length + '):']
+          const menuState = manager.getSlashMenuEnabled() ? 'chat / menu ON' : 'chat / menu OFF (master switch)'
+          const lines = ['Skills (' + skills.length + ', ' + menuState + '):']
           for (const skill of skills) {
             const flags = (skill.modelInvocable ? 'model' : 'no-model') + '/' + (skill.userInvocable ? 'user' : 'no-user')
             const slash = skill.slashVisible ? 'chat / shown' : 'chat / hidden'
@@ -498,6 +509,12 @@ function makeTools(manager, ctx) {
           notifySkillCatalogChanged(ctx)
           return { text: result.message + (result.editable ? ' (saved as user-invocable in SKILL.md)' : ' (saved in the manager hide list)') }
         }
+        case 'slash_menu': {
+          if (typeof args.enabled !== 'boolean') throw new ManagerError('Action slash_menu requires enabled=true or false.')
+          const result = await manager.setSlashMenuEnabled(args.enabled)
+          notifySkillCatalogChanged(ctx)
+          return { text: result.message }
+        }
         case 'slash_list': {
           const catalog = ctx.get('sessionSkillCatalog')
           if (catalog === undefined) throw new ManagerError('The session skill catalog service (sessionSkillCatalog) is not active in this profile.')
@@ -508,7 +525,7 @@ function makeTools(manager, ctx) {
           return { text: 'Chat / skill suggestions (' + names.length + '): ' + (names.length === 0 ? '(none)' : names.join(', ')) }
         }
         default:
-          throw new ManagerError('Unknown action "' + String(args.action) + '". Use list, get, save, delete, slash or slash_list.')
+          throw new ManagerError('Unknown action "' + String(args.action) + '". Use list, get, save, delete, slash, slash_menu or slash_list.')
       }
     },
   }

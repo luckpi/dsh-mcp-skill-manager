@@ -29,6 +29,7 @@
 - 新建时可选保存到**用户技能目录**（`<DSH_HOME>/skills/<name>/SKILL.md`）或**当前工作区的项目技能目录**（`<cwd>/.dsh/skills/<name>/SKILL.md`）。
 - 编辑表单覆盖 `name`、`description`、`whenToUse`、`disable-model-invocation`（“允许模型自动加载”的取反）、`user-invocable` 和正文。
 - 技能列表每一行有 **「聊天框 /」开关**：控制输入 `/` 时是否在候选列表里显示这个技能，避免技能很多时列表太长。可写技能会把 `user-invocable` 写进 SKILL.md（关闭后直接用 `/名称` 调用也失效，列表里会显示「已关闭 / 调用」）；只读/运行时技能用管理器自己的隐藏名单，只过滤 `/` 菜单候选。两者都不删除技能、不改技能正文、不影响模型自动加载。
+- 技能页顶部有 **「聊天框 / 技能候选总开关」**：一键关闭后输入 `/` 不再显示任何技能候选；每个技能自己的开关状态会保留，重新打开总开关后恢复。总开关同样不影响模型自动加载。
 - 内置、插件提供、上游下载、自定义目录以及符号链接到可写目录之外的技能**只读**。
 - 技能目录按智能体作用域读取：有活动智能体时用它作为查看作用域，没有时临时租用默认预设的 standing scope，因此 `dsh-doc`、`mrs-*` 等由预设/文件系统提供者注册的技能也能列出和管理。
 - 写入后技能提供者会刷新目录；通常不重启即可看到（文件监听有极短延迟）。
@@ -38,9 +39,9 @@
 | 工具 | 动作 |
 | --- | --- |
 | `mcp_manage` | `list`、`save`、`remove`、`enable`、`disable`、`restart`、`probe`、`authorize`、`cancel_authorization`、`sign_out` |
-| `skill_manage` | `list`、`get`、`save`、`delete`、`slash`、`slash_list` |
+| `skill_manage` | `list`、`get`、`save`、`delete`、`slash`、`slash_menu`、`slash_list` |
 
-`skill_manage slash` 接受 `name` 和 `visible`（true/false），切换「聊天框 /」显示；`slash_list` 返回当前会话的 `/` 菜单实际拿到的技能名，方便核对。
+`skill_manage slash` 接受 `name` 和 `visible`（true/false），切换「聊天框 /」显示；`slash_menu` 接受 `enabled`（true/false）作为总开关；`slash_list` 返回当前会话的 `/` 菜单实际拿到的技能名，方便核对。
 
 `mcp_manage` 的 `save` 也接受 `oauth`、`oauthCredentialKey`、`oauthClientId`、`oauthScope`；`authorize` 返回需要在浏览器打开的 `authorizationUrl`。
 
@@ -72,7 +73,7 @@ git clone https://github.com/luckpi/dsh-mcp-skill-manager.git
 - 技能删除会移除整个技能目录（`<name>/SKILL.md` 所在目录）或单个 `<name>.md` 文件，不可恢复。
 - 写技能使用临时文件 + 重命名；编辑已有技能会重写其 frontmatter 为本管理器管理的字段（自定义 `metadata` 等字段不会保留），新建文件统一为 `<name>/SKILL.md` 目录形式。
 - 仅管理默认的 `DSH_HOME` / `~/.agents` / 工作区技能根；`customSkillDirs` 里的技能只显示、不编辑。
-- 只读技能的 `/` 隐藏名单保存在 `<DSH_HOME>/mcp-skill-manager.json`；它只过滤 `/` 菜单候选，不阻止手动输入 `/名称` 的直接调用。
+- 只读技能的 `/` 隐藏名单和总开关保存在 `<DSH_HOME>/mcp-skill-manager.json`；隐藏名单只过滤 `/` 菜单候选，不阻止手动输入 `/名称` 的直接调用。
 
 ## 限制
 

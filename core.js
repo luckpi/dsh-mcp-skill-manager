@@ -444,14 +444,21 @@ export function createManager(ctx) {
     return path.join(dshHome(), 'mcp-skill-manager.json')
   }
 
-  function readHiddenSlashSkills() {
+  function readSlashSettings() {
     try {
       const data = JSON.parse(fs.readFileSync(hiddenSlashStatePath(), 'utf8'))
-      if (!isPlainObject(data) || !Array.isArray(data.hiddenSlashSkills)) return []
-      return [...new Set(data.hiddenSlashSkills.filter(name => typeof name === 'string' && SKILL_NAME.test(name)))]
+      if (!isPlainObject(data)) return { slashMenuEnabled: true, hiddenSlashSkills: [] }
+      const hidden = Array.isArray(data.hiddenSlashSkills)
+        ? [...new Set(data.hiddenSlashSkills.filter(name => typeof name === 'string' && SKILL_NAME.test(name)))]
+        : []
+      return { slashMenuEnabled: data.slashMenuEnabled !== false, hiddenSlashSkills: hidden }
     } catch {
-      return []
+      return { slashMenuEnabled: true, hiddenSlashSkills: [] }
     }
+  }
+
+  function readHiddenSlashSkills() {
+    return readSlashSettings().hiddenSlashSkills
   }
 
   /** @returns {string[]} sorted hidden skill names */
@@ -459,15 +466,23 @@ export function createManager(ctx) {
     return [...readHiddenSlashSkills()].sort()
   }
 
+  /** Whether the whole chat `/` skill suggestion list is enabled. */
+  function getSlashMenuEnabled() {
+    return readSlashSettings().slashMenuEnabled
+  }
+
   function hiddenSlashSkillSet() {
     return new Set(readHiddenSlashSkills())
   }
 
-  function writeHiddenSlashSkills(names) {
+  function writeSlashState(settings) {
     const target = hiddenSlashStatePath()
     fs.mkdirSync(path.dirname(target), { recursive: true })
-    const clean = [...new Set(names)].filter(name => typeof name === 'string' && SKILL_NAME.test(name)).sort()
-    const text = JSON.stringify({ hiddenSlashSkills: clean }, null, 2) + '\n'
+    const clean = [...new Set(settings.hiddenSlashSkills)].filter(name => typeof name === 'string' && SKILL_NAME.test(name)).sort()
+    const text = JSON.stringify({
+      slashMenuEnabled: settings.slashMenuEnabled !== false,
+      hiddenSlashSkills: clean,
+    }, null, 2) + '\n'
     const temp = target + '.tmp-' + process.pid
     fs.writeFileSync(temp, text, 'utf8')
     try {
@@ -477,6 +492,22 @@ export function createManager(ctx) {
       throw error
     }
     return clean
+  }
+
+  function writeHiddenSlashSkills(names) {
+    const current = readSlashSettings()
+    return writeSlashState({ slashMenuEnabled: current.slashMenuEnabled, hiddenSlashSkills: names })
+  }
+
+  /** Enable or disable every skill suggestion in the chat composer's `/` menu. */
+  function setSlashMenuEnabled(enabled) {
+    if (typeof enabled !== 'boolean') throw new ManagerError('enabled must be true or false.')
+    const current = readSlashSettings()
+    writeSlashState({ slashMenuEnabled: enabled, hiddenSlashSkills: current.hiddenSlashSkills })
+    return {
+      ok: true, enabled, hiddenSlashSkills: [...current.hiddenSlashSkills].sort(),
+      message: enabled ? 'Chat / skill suggestions enabled.' : 'Chat / skill suggestions disabled for all skills.',
+    }
   }
 
   /** Compact form of a SkillSummary plus whether this manager can edit it. */
@@ -862,13 +893,15 @@ export function createManager(ctx) {
     const result = {
       generatedAt: Date.now(),
       mcp: { available: false, managerAvailable: false, configAvailable: false, error: null, servers: [] },
-      skills: { available: false, error: null, scope: cwd === null || cwd === undefined ? null : cwd, scopes: [], hiddenSlashSkills: [], skills: [] },
+      skills: { available: false, error: null, scope: cwd === null || cwd === undefined ? null : cwd, scopes: [], hiddenSlashSkills: [], slashMenuEnabled: true, skills: [] },
     }
 
     // Workspace scopes are listed even if the skills registry is unavailable.
     try {
+      const slashSettings = readSlashSettings()
       result.skills.scopes = skillScopes()
-      result.skills.hiddenSlashSkills = getHiddenSlashSkills()
+      result.skills.hiddenSlashSkills = [...slashSettings.hiddenSlashSkills].sort()
+      result.skills.slashMenuEnabled = slashSettings.slashMenuEnabled
     } catch (error) {
       result.skills.error = errorMessage(error)
     }
@@ -965,6 +998,8 @@ export function createManager(ctx) {
     saveSkill,
     deleteSkill,
     setSkillSlashVisibility,
+    setSlashMenuEnabled,
+    getSlashMenuEnabled,
     getHiddenSlashSkills,
     // Exposed for unit tests and diagnostics.
     internals: { splitFrontmatter, composeSkillFile, normalizeSkillFields, buildServerEntry, coerceStringRecord, isInside },

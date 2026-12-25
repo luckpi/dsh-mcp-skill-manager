@@ -121,6 +121,13 @@ window.__ModuleLoader__.load({
       'skills.slashShown': '已在聊天框 / 候选中显示：{name}',
       'skills.slashHidden': '已从聊天框 / 候选中隐藏：{name}',
       'skills.slashDisabledTip': '该技能声明为不直接提供用户 / 调用（只读）。可在技能自己的 frontmatter 中用 user-invocable 开启。',
+      'skills.masterLabel': '聊天框 / 技能候选总开关',
+      'skills.masterOn': '已开启：按每个技能自己的「聊天框 /」开关显示候选。',
+      'skills.masterOff': '已关闭：在聊天框输入 / 不再显示任何技能候选。',
+      'skills.masterToggle': '聊天框 / 技能候选总开关',
+      'skills.masterShown': '已一键开启聊天框 / 技能候选',
+      'skills.masterHidden': '已一键关闭聊天框 / 技能候选',
+      'skills.masterHint': '关闭总开关只影响输入 / 时的技能候选列表；每个技能自己的开关状态会保留，重新打开总开关后恢复。',
       'skills.loadDetailFailed': '无法读取技能：{message}',
       'skills.detailPath': '文件',
       'skills.detailSource': '来源',
@@ -270,6 +277,13 @@ window.__ModuleLoader__.load({
       'skills.slashShown': 'Shown in chat / suggestions: {name}',
       'skills.slashHidden': 'Hidden from chat / suggestions: {name}',
       'skills.slashDisabledTip': 'This skill declares user-invocable: false and is read-only here. Set user-invocable in its own frontmatter to enable it.',
+      'skills.masterLabel': 'Chat / skill suggestions',
+      'skills.masterOn': 'On: suggestions follow each skill\'s own Chat / switch.',
+      'skills.masterOff': 'Off: typing / shows no skill suggestions at all.',
+      'skills.masterToggle': 'Chat / skill suggestions master switch',
+      'skills.masterShown': 'All chat / skill suggestions enabled',
+      'skills.masterHidden': 'All chat / skill suggestions disabled',
+      'skills.masterHint': 'Turning this off hides the whole / skill suggestion list; each skill\'s own switch is kept and restored when you turn it back on.',
       'skills.loadDetailFailed': 'Could not read the skill: {message}',
       'skills.detailPath': 'File',
       'skills.detailSource': 'Source',
@@ -608,6 +622,7 @@ window.__ModuleLoader__.load({
       const [restarting, setRestarting] = useState('')
       const [authBusy, setAuthBusy] = useState('')
       const [slashBusy, setSlashBusy] = useState('')
+      const [slashMasterBusy, setSlashMasterBusy] = useState(false)
       const [probes, setProbes] = useState({})
       const [skillDetail, setSkillDetail] = useState(null)
       const [skillForm, setSkillForm] = useState(null)
@@ -981,6 +996,24 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const setSlashMenu = async (enabled) => {
+        if (slashMasterBusy) return
+        setSlashMasterBusy(true)
+        try {
+          const result = await apiRequest('/skill/slash-master', { enabled })
+          setSnapshot(prev => prev === null ? prev : ({
+            ...prev,
+            skills: { ...prev.skills, slashMenuEnabled: result.enabled },
+          }))
+          ok(t(result.enabled ? 'skills.masterShown' : 'skills.masterHidden'))
+          refresh()
+        } catch (error) {
+          fail(error)
+        } finally {
+          setSlashMasterBusy(false)
+        }
+      }
+
       const askDeleteSkill = (skill) => {
         clearNotice()
         setConfirm({
@@ -1116,6 +1149,7 @@ window.__ModuleLoader__.load({
       const renderSkills = () => {
         const state = snapshot.skills
         const all = state.skills || []
+        const slashMenuEnabled = state.slashMenuEnabled !== false
         const scopes = state.scopes || []
         const q = skillQuery.trim().toLowerCase()
         const filtered = q === ''
@@ -1147,6 +1181,17 @@ window.__ModuleLoader__.load({
                 placeholder: t('skills.search'), onChange: (event) => setSkillQuery(event.target.value) }),
             ),
           ),
+          h('div', { className: 'dsh-msm-masterRow' },
+            h('div', { className: 'dsh-msm-masterMain' },
+              h('span', { className: 'dsh-msm-masterLabel' }, t('skills.masterLabel')),
+              h('span', { className: 'dsh-msm-masterState' }, slashMenuEnabled ? t('skills.masterOn') : t('skills.masterOff'))),
+            h(Switch, {
+              checked: slashMenuEnabled, disabled: slashMasterBusy,
+              label: t('skills.masterToggle'),
+              onChange: (next) => { void setSlashMenu(next) },
+            }),
+          ),
+          h('div', { className: 'dsh-msm-hint' }, t('skills.masterHint')),
           h('div', { className: 'dsh-msm-hint' }, t('skills.readOnlyTip')),
           h('div', { className: 'dsh-msm-hint' }, t('skills.slashHint')),
           skillForm && skillForm.mode === 'new'
@@ -1160,8 +1205,9 @@ window.__ModuleLoader__.load({
                   filtered.map(skill => {
                     const opened = skillDetail !== null && skillDetail.name === skill.name
                     const isEditing = skillForm !== null && skillForm.mode === 'edit' && skillForm.originalName === skill.name
-                    const slashShown = skill.slashVisible !== false
-                    const slashDisabled = slashBusy !== '' || (skill.userInvocable === false && !skill.editable)
+                    const slashShown = slashMenuEnabled && skill.slashVisible !== false
+                    const slashDisabled = !slashMenuEnabled || slashBusy !== '' || (skill.userInvocable === false && !skill.editable)
+                    const slashTitle = !slashMenuEnabled ? t('skills.masterOff') : slashDisabled ? t('skills.slashDisabledTip') : t('skills.slashHint')
                     return h('li', { key: skill.name, className: 'dsh-msm-item' },
                       h('div', { className: 'dsh-msm-row' },
                         h('div', { className: 'dsh-msm-main' },
@@ -1178,7 +1224,7 @@ window.__ModuleLoader__.load({
                         h('div', { className: 'dsh-msm-rowActions' },
                           h('span', {
                             className: 'dsh-msm-slashToggle',
-                            title: slashDisabled ? t('skills.slashDisabledTip') : t('skills.slashHint'),
+                            title: slashTitle,
                           },
                           h(Switch, {
                             checked: slashShown, disabled: slashDisabled,
@@ -1339,6 +1385,10 @@ window.__ModuleLoader__.load({
       '.dsh-msm-formActions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px}',
       '.dsh-msm-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}',
       '.dsh-msm-toolbarField{display:flex;flex-direction:column;gap:4px;min-width:160px}',
+      '.dsh-msm-masterRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border:0.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1)}',
+      '.dsh-msm-masterMain{display:flex;flex:1;flex-direction:column;gap:2px;min-width:200px}',
+      '.dsh-msm-masterLabel{font-size:13px;font-weight:500;line-height:18px}',
+      '.dsh-msm-masterState{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
       '.dsh-msm-toolbarSearch{flex:1;min-width:180px}',
       '.dsh-msm-detail{margin:2px 0 12px 20px;padding:10px 12px;border-left:2px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);border-radius:0 8px 8px 0;display:flex;flex-direction:column;gap:8px;min-width:0}',
       '.dsh-msm-muted{color:var(--dsw-alias-label-secondary);font-size:13px}',

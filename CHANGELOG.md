@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Add a one-click master switch at the top of the skills page: "聊天框 / 技能候选总开关". Turning it off empties the chat composer's `/` skill suggestion list without changing any per-skill switch; turning it back on restores the previous per-skill selection. Model loading is unaffected.
+- `skill_manage` gains `slash_menu` with `enabled` (true/false) for the same master switch. `slash_list` reports zero suggestions while the master switch is off.
+
 ## 1.1.2
 
 - Fix the read-only skill `/` hide list becoming inactive after a DSH restart: install the filter through an optional `ctx.inject(['sessionSkillCatalog'], ...)` scope so it attaches when the service activates instead of only when it is already live during `apply()`.
