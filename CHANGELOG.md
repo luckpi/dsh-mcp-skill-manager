@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Fix the OAuth panel wrongly saying a server still needs authorization after it is already connected. When no attempt is active, the panel now uses the server status: connected → "OAuth 已授权…", waiting-authorization → authorization prompt, other states → neutral configured hint with a Re-authorize action.
+
 ## 1.3.0
 
 - Remove the `mcp_manage` and `skill_manage` model-tool registrations from the Host plugin. This is now a UI-only manager: it adds no tool definitions to the model request and costs zero model-context tokens. All management operations stay available from the sidebar page.

@@ -95,7 +95,9 @@ window.__ModuleLoader__.load({
       'auth.credentialKeyHint': '形如 mcp-client/<id>，改名时保持不变；留空则自动使用 mcp-client/<名称>。',
       'auth.clientId': '预注册 Client ID（可选）',
       'auth.scope': 'Scope（可选）',
-      'auth.waitingHint': '此服务器已配置 OAuth 但还没有进行中的授权。点击“开始授权”，再打开授权页面登录。',
+      'auth.waitingHint': '此服务器已配置 OAuth 但还没有有效的授权。点击“开始授权”，再打开授权页面登录。',
+      'auth.authorizedHint': 'OAuth 已授权，当前正在使用已保存的授权凭据。只有换账号或凭据失效时才需要“重新授权”。',
+      'auth.configuredHint': 'OAuth 已配置。点击“重新授权”可发起新的登录。',
       'auth.phase.starting': '正在启动授权…',
       'auth.phase.waiting-browser': '等待浏览器授权',
       'auth.phase.exchanging': '正在交换令牌…',
@@ -251,7 +253,9 @@ window.__ModuleLoader__.load({
       'auth.credentialKeyHint': 'Shaped like mcp-client/<id>; keep it stable when renaming. Empty uses mcp-client/<name>.',
       'auth.clientId': 'Pre-registered client ID (optional)',
       'auth.scope': 'Scope (optional)',
-      'auth.waitingHint': 'OAuth is configured for this server, but no authorization is active. Choose “Authorize”, then open the authorization page to sign in.',
+      'auth.waitingHint': 'OAuth is configured for this server, but no valid authorization is present. Choose “Authorize”, then open the authorization page to sign in.',
+      'auth.authorizedHint': 'OAuth is authorized; the saved grant is currently in use. Choose Re-authorize only to sign in with another account or when the credential has expired.',
+      'auth.configuredHint': 'OAuth is configured. Choose Re-authorize to start a new sign-in.',
       'auth.phase.starting': 'Starting authorization…',
       'auth.phase.waiting-browser': 'Waiting for browser authorization',
       'auth.phase.exchanging': 'Exchanging tokens…',
@@ -845,12 +849,17 @@ window.__ModuleLoader__.load({
       const renderAuthBlock = (server) => {
         const attempt = server.authorization
         if (attempt === null || attempt === undefined) {
+          const statusState = server.status && server.status.state
+          const waiting = statusState === 'waiting-authorization'
+          const connected = statusState === 'connected'
+          const hint = waiting ? t('auth.waitingHint') : connected ? t('auth.authorizedHint') : t('auth.configuredHint')
           return h('div', { className: 'dsh-msm-auth' },
             h('div', { className: 'dsh-msm-authMain' },
               h(Badge, null, 'OAuth'),
-              h('span', { className: 'dsh-msm-authText' }, t('auth.waitingHint'))),
+              h('span', { className: 'dsh-msm-authText' }, hint)),
             h('div', { className: 'dsh-msm-authActions' },
-              h(Btn, { small: true, tone: 'accent', disabled: authBusy !== '', onClick: () => startAuth(server) }, t('auth.action'))),
+              h(Btn, { small: true, tone: 'accent', disabled: authBusy !== '', onClick: () => startAuth(server) },
+                waiting ? t('auth.action') : t('auth.reauthorize'))),
           )
         }
         const active = isAuthActive(attempt)
