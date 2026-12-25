@@ -1302,7 +1302,7 @@ window.__ModuleLoader__.load({
       '.dsh-msm-pageHeader{display:flex;flex-direction:column;gap:6px}',
       '.dsh-msm-pageTitle{margin:0;font-size:20px;font-weight:500;line-height:28px}',
       '.dsh-msm-lead{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}',
-      '.dsh-msm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--dsw-alias-border-l1);overflow-x:auto}',
+      '.dsh-msm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--dsw-alias-border-l1);overflow-x:auto;overflow-y:hidden}',
       '.dsh-msm-tab{appearance:none;border:0;border-bottom:2px solid transparent;background:none;padding:8px 10px;margin-bottom:-1px;color:var(--dsw-alias-label-secondary);font:inherit;font-weight:500;cursor:pointer;white-space:nowrap}',
       '.dsh-msm-tab:hover{color:var(--dsw-alias-label-primary)}',
       '.dsh-msm-tabActive{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-brand-primary)}',
