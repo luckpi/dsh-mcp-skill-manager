@@ -523,7 +523,12 @@ function makeTools(manager, ctx) {
 export function apply(ctx) {
   const manager = createManager(ctx)
 
-  ctx.effect(() => installSlashVisibilityFilter(ctx, manager), 'mcp-skill-manager: chat / skill visibility filter')
+  // Optional dependency: on a cold start this service can become active after
+  // this plugin's apply() has already run. Asking for it through ctx.inject
+  // installs the filter as soon as it appears (and again after it restarts).
+  ctx.inject(['sessionSkillCatalog'], (scope) => {
+    scope.effect(() => installSlashVisibilityFilter(scope, manager), 'mcp-skill-manager: chat / skill visibility filter')
+  })
   ctx.effect(() => registerHttp(ctx, manager), 'mcp-skill-manager: owner API route')
 
   ctx.effect(() => {

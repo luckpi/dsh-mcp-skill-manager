@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+- Fix the read-only skill `/` hide list becoming inactive after a DSH restart: install the filter through an optional `ctx.inject(['sessionSkillCatalog'], ...)` scope so it attaches when the service activates instead of only when it is already live during `apply()`.
+- Clarify the user-invocation state: the old "不供用户调用" badge is now "已关闭 / 调用" with a tooltip explaining `user-invocable: false`. The skill hint explains that editable skills persist the switch to SKILL.md while read-only skills use the hide list.
+
 ## 1.1.1
 
 - Add privacy-sanitized screenshots of the MCP and skills manager to the README (`docs/screenshots/`). Demo server names, commands, paths and URLs replace real local data; no session or chat content is shown.

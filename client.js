@@ -113,10 +113,11 @@ window.__ModuleLoader__.load({
       'skills.empty': '此范围内没有技能。',
       'skills.searchEmpty': '没有匹配的技能。',
       'skills.modelOff': '不供模型自动调用',
-      'skills.userOff': '不供用户调用',
+      'skills.userOff': '已关闭 / 调用',
+      'skills.userOffHint': '该技能声明 user-invocable: false：不会出现在 / 候选列表，也不能直接用 /名称 调用；模型仍可按需自动加载。打开「聊天框 /」开关会把它改回 user-invocable: true。',
       'skills.readOnlyTip': '内置包、插件提供或链接到其他位置的技能在这里只读。',
       'skills.slashLabel': '聊天框 /',
-      'skills.slashHint': '「聊天框 /」开关控制输入 / 时这个技能是否出现在候选列表：关闭后不再列出，但技能和模型的自动加载不受影响。',
+      'skills.slashHint': '「聊天框 /」开关控制输入 / 时这个技能是否出现。可写技能会把 user-invocable 写入 SKILL.md（关闭后 /名称 也不可直接调用）；只读技能只从 / 候选隐藏。两者都不删除技能，也不影响模型自动加载。',
       'skills.slashShown': '已在聊天框 / 候选中显示：{name}',
       'skills.slashHidden': '已从聊天框 / 候选中隐藏：{name}',
       'skills.slashDisabledTip': '该技能声明为不直接提供用户 / 调用（只读）。可在技能自己的 frontmatter 中用 user-invocable 开启。',
@@ -261,10 +262,11 @@ window.__ModuleLoader__.load({
       'skills.empty': 'There are no skills in this scope.',
       'skills.searchEmpty': 'No skills match this search.',
       'skills.modelOff': 'Not model-invocable',
-      'skills.userOff': 'Not user-invocable',
+      'skills.userOff': 'Chat / off',
+      'skills.userOffHint': 'This skill declares user-invocable: false: it is not offered by the / menu and cannot be invoked as /name. The model can still load it automatically. Turn the Chat / switch back on to set user-invocable: true.',
       'skills.readOnlyTip': 'Bundled, plugin-provided and linked-out skills are read-only here.',
       'skills.slashLabel': 'Chat /',
-      'skills.slashHint': 'The Chat / switch controls whether typing / offers this skill. Hiding it from that list does not change the skill or model loading.',
+      'skills.slashHint': 'The Chat / switch controls whether typing / offers this skill. Editable skills write user-invocable to SKILL.md (so /name also stops working); read-only skills are only hidden from the / suggestions. Neither deletes the skill or changes model loading.',
       'skills.slashShown': 'Shown in chat / suggestions: {name}',
       'skills.slashHidden': 'Hidden from chat / suggestions: {name}',
       'skills.slashDisabledTip': 'This skill declares user-invocable: false and is read-only here. Set user-invocable in its own frontmatter to enable it.',
@@ -411,7 +413,7 @@ window.__ModuleLoader__.load({
     }
 
     function Badge(props) {
-      return h('span', { className: 'dsh-msm-badge' + (props.tone ? ' dsh-msm-badge' + props.tone : '') }, props.children)
+      return h('span', { className: 'dsh-msm-badge' + (props.tone ? ' dsh-msm-badge' + props.tone : ''), title: props.title }, props.children)
     }
 
     function statusTone(status) {
@@ -1168,7 +1170,7 @@ window.__ModuleLoader__.load({
                               onClick: () => toggleSkillDetail(skill) }, skill.name),
                             h(Badge, null, sourceLabel(t, skill.source)),
                             !skill.modelInvocable ? h(Badge, { tone: 'warn' }, t('skills.modelOff')) : null,
-                            !skill.userInvocable ? h(Badge, { tone: 'warn' }, t('skills.userOff')) : null,
+                            !skill.userInvocable ? h(Badge, { tone: 'warn', title: t('skills.userOffHint') }, t('skills.userOff')) : null,
                             skill.editable === false ? h(Badge, { tone: 'idle' }, t('common.readOnly')) : null,
                           ),
                           h('div', { className: 'dsh-msm-desc' }, skill.description || t('common.noDescription')),
