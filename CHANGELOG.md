@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Add privacy-sanitized screenshots of the MCP and skills manager to the README (`docs/screenshots/`). Demo server names, commands, paths and URLs replace real local data; no session or chat content is shown.
+
 ## 1.1.0
 
 - Add a per-skill "Chat /" switch controlling whether the skill appears in the chat composer's `/` candidate list. Editable skills save `user-invocable` to SKILL.md; read-only/runtime skills use a per-profile hide list (`<DSH_HOME>/mcp-skill-manager.json`), which only filters the `/` suggestions and does not change model loading or skill content.

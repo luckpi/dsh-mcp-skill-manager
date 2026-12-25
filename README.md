@@ -2,6 +2,14 @@
 
 给 DeepSeek Harness 的**主页侧边栏**增加一个 **「MCP 与技能」** 面板入口（和 Plugins、定时任务并列），打开独立主页面，把 MCP 服务器和本地技能的日常管理放在一起；同时给模型提供 `mcp_manage` 与 `skill_manage` 两个工具，和页面共用同一套 Host 操作。
 
+## 界面截图
+
+> 截图只展示插件的管理页面，不包含聊天或会话内容；示例服务器名称、命令、路径和 URL 已替换为通用演示值。
+
+![MCP 服务器管理：演示服务器、实时连接状态与 OAuth 授权](docs/screenshots/mcp-servers.png)
+
+![技能管理与「聊天框 /」开关](docs/screenshots/skills.png)
+
 ## 功能
 
 ### MCP 服务器
