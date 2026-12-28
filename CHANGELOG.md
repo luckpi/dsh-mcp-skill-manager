@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Support DeepSeek Harness `0.4.0-rc.1`: update `engines.dsh` from `^0.3.0-rc.5` to `^0.4.0-rc.1`.
+- Migrate workspace-scope discovery to the 0.4 workspace environment API: read the default environment's main directory via `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` instead of the removed `Workspace.path`, keeping the old path only as a compatibility fallback.
+
 ## 1.3.2
 
 - Remove the stray tiny vertical scrollbar beside the tab bar. `overflow-x:auto` on the tab strip also made the browser compute `overflow-y:auto`; adding `overflow-y:hidden` hides that scrollbar.

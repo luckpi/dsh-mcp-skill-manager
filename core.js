@@ -534,9 +534,20 @@ export function createManager(ctx) {
     const registry = ctx.get('workspaceRegistry')
     if (registry === undefined) return scopes
     try {
+      const environments = registry.environments
       for (const workspace of registry.list()) {
-        if (typeof workspace?.path !== 'string' || workspace.path === '') continue
-        scopes.push({ id: String(workspace.id), title: workspace.title || workspace.path, cwd: workspace.path })
+        let cwd
+        try {
+          // DSH 0.4+: a workspace owns an environment; its main directory is
+          // the workspace directory. Keep the old `path` as a legacy fallback.
+          cwd = environments !== undefined && workspace.defaultEnvironmentId !== undefined
+            ? environments.mainDirectory(workspace.defaultEnvironmentId)
+            : workspace.path
+        } catch {
+          cwd = undefined
+        }
+        if (typeof cwd !== 'string' || cwd === '') continue
+        scopes.push({ id: String(workspace.id), title: workspace.title || cwd, cwd })
       }
     } catch {
       // Workspace discovery is a convenience; the user scope stays available.

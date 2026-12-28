@@ -50,7 +50,7 @@ git clone https://github.com/luckpi/dsh-mcp-skill-manager.git
 
 ## 依赖与兼容
 
-- 运行中的 DeepSeek Harness：`0.3.0-rc.5`（`engines.dsh: ^0.3.0-rc.5`）。
+- 运行中的 DeepSeek Harness：`0.4.0-rc.1`（`engines.dsh: ^0.4.0-rc.1`）。
 - MCP 部分使用现有服务：`mcpManager`、`configEditor`、`webServer`，以及 `@deepseek-ai/dsh-mcp-manager` 配置条目。
 - 技能部分使用现有服务：`skills`（文件系统提供者）、`workspaceRegistry`、`agents`（可选，用于活动智能体作用域）、`agentPresets`（无活动智能体时租用默认预设作用域）、`sessionSkillCatalog`（过滤聊天框 `/` 列表）。
 - 不需要额外 npm 依赖，没有构建步骤，Host 与 Client 都是普通 ESM / 懒加载 CJS 工厂。
